@@ -51,6 +51,7 @@ struct SteamSystem final : ISystem {
 		evox->registerNativeFunction("steam:steam", "isInitialized", &Evox::wrap<steamIsInitialized>);
 		evox->registerNativeFunction("steam:steam", "getUserName", &steamGetUserName);
 		evox->registerNativeFunction("steam:steam", "getAppId", &Evox::wrap<steamGetAppId>);
+		evox->registerNativeFunction("steam:steam", "getCurrentGameLanguage", &steamGetCurrentGameLanguage);
 		evox->registerNativeFunction("steam:steam", "isStatsReady", &Evox::wrap<steamIsStatsReady>);
 		evox->registerNativeFunction("steam:steam", "setAchievement", &Evox::wrap<steamSetAchievement>);
 		evox->registerNativeFunction("steam:steam", "clearAchievement", &Evox::wrap<steamClearAchievement>);
@@ -153,6 +154,13 @@ struct SteamSystem final : ISystem {
 	static void steamGetUserName(ex_runtime* runtime, ex_call_frame frame) {
 		const char* name = steamIsInitialized() ? SteamFriends()->GetPersonaName() : "";
 		ex_result_string(runtime, &frame, ex_string_view{name, (i64)strlen(name)});
+	}
+
+	// Steam language API name of the current game language, e.g. "english", "german", "schinese"
+	static void steamGetCurrentGameLanguage(ex_runtime* runtime, ex_call_frame frame) {
+		const char* lang = steamIsInitialized() && SteamApps() ? SteamApps()->GetCurrentGameLanguage() : "";
+		if (!lang) lang = "";
+		ex_result_string(runtime, &frame, ex_string_view{lang, (i64)strlen(lang)});
 	}
 
 	static bool steamSetAchievement(ex_string_view name) {
