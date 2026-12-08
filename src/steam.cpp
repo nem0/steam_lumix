@@ -3,6 +3,7 @@
 
 #include "core/allocator.h"
 #include "core/log.h"
+#include "core/os.h"
 #include "core/stream.h"
 #include "core/string.h"
 #include "engine/engine.h"
@@ -53,6 +54,8 @@ struct SteamSystem final : ISystem {
 		evox->registerNativeFunction("steam:steam", "getAppId", &Evox::wrap<steamGetAppId>);
 		evox->registerNativeFunction("steam:steam", "getCurrentGameLanguage", &steamGetCurrentGameLanguage);
 		evox->registerNativeFunction("steam:steam", "isOverlayActive", &Evox::wrap<steamIsOverlayActive>);
+		evox->registerNativeFunction("steam:steam", "openStorePage", &Evox::wrap<steamOpenStorePage>);
+		evox->registerNativeFunction("steam:steam", "openWebPage", &Evox::wrap<steamOpenWebPage>);
 		evox->registerNativeFunction("steam:steam", "isStatsReady", &Evox::wrap<steamIsStatsReady>);
 		evox->registerNativeFunction("steam:steam", "setAchievement", &Evox::wrap<steamSetAchievement>);
 		evox->registerNativeFunction("steam:steam", "clearAchievement", &Evox::wrap<steamClearAchievement>);
@@ -159,6 +162,32 @@ struct SteamSystem final : ISystem {
 	static bool steamIsInitialized() { return s_instance && s_instance->m_initialized; }
 	static bool steamIsStatsReady() { return s_instance && s_instance->m_stats_ready; }
 	static bool steamIsOverlayActive() { return s_instance && s_instance->m_overlay_active; }
+	// the app's store page in the Steam overlay; in the web browser when the overlay is off or Steam is not running
+	static void steamOpenStorePage(i32 app_id) {
+		if (steamIsInitialized() && SteamUtils()->IsOverlayEnabled()) {
+			SteamFriends()->ActivateGameOverlayToStore((AppId_t)app_id, k_EOverlayToStoreFlag_None);
+			return;
+		}
+		const StaticString<128> url("https://store.steampowered.com/app/", app_id, "/");
+		#ifdef _WIN32
+			const os::ExecuteOpenResult res = os::shellExecuteOpen(url, {}, {});
+		#else
+			const os::ExecuteOpenResult res = os::openExplorer(url);   // xdg-open
+		#endif
+		if (res != os::ExecuteOpenResult::SUCCESS) logError("steam: failed to open ", url);
+	}
+
+	// a web page in the system browser, never the overlay: links such as Discord invites hand over to their desktop app from there
+	static void steamOpenWebPage(ex_string_view url) {
+		const StringView c_url(url.begin, (u64)url.length);
+		#ifdef _WIN32
+			const os::ExecuteOpenResult res = os::shellExecuteOpen(c_url, {}, {});
+		#else
+			const os::ExecuteOpenResult res = os::openExplorer(c_url);   // xdg-open
+		#endif
+		if (res != os::ExecuteOpenResult::SUCCESS) logError("steam: failed to open ", c_url);
+	}
+
 	static i32 steamGetAppId() { return steamIsInitialized() ? (i32)SteamUtils()->GetAppID() : 0; }
 
 	static void steamGetUserName(ex_runtime* runtime, ex_call_frame frame) {
