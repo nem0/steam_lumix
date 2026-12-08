@@ -52,6 +52,7 @@ struct SteamSystem final : ISystem {
 		evox->registerNativeFunction("steam:steam", "getUserName", &steamGetUserName);
 		evox->registerNativeFunction("steam:steam", "getAppId", &Evox::wrap<steamGetAppId>);
 		evox->registerNativeFunction("steam:steam", "getCurrentGameLanguage", &steamGetCurrentGameLanguage);
+		evox->registerNativeFunction("steam:steam", "isOverlayActive", &Evox::wrap<steamIsOverlayActive>);
 		evox->registerNativeFunction("steam:steam", "isStatsReady", &Evox::wrap<steamIsStatsReady>);
 		evox->registerNativeFunction("steam:steam", "setAchievement", &Evox::wrap<steamSetAchievement>);
 		evox->registerNativeFunction("steam:steam", "clearAchievement", &Evox::wrap<steamClearAchievement>);
@@ -83,6 +84,7 @@ struct SteamSystem final : ISystem {
 		m_initialized = true;
 		m_stats_callback.Register(this, &SteamSystem::onUserStatsReceived);
 		m_stored_callback.Register(this, &SteamSystem::onUserStatsStored);
+		m_overlay_callback.Register(this, &SteamSystem::onGameOverlayActivated);
 		logInfo("steam: initialized, user ", SteamFriends()->GetPersonaName());
 	}
 
@@ -90,9 +92,16 @@ struct SteamSystem final : ISystem {
 		if (!m_initialized) return;
 		m_stats_callback.Unregister();
 		m_stored_callback.Unregister();
+		m_overlay_callback.Unregister();
 		SteamAPI_Shutdown();
 		m_initialized = false;
 		m_stats_ready = false;
+		m_overlay_active = false;
+	}
+
+	// Steam has no query for the overlay being shown, only this notification when it opens or closes
+	void onGameOverlayActivated(GameOverlayActivated_t* data) {
+		m_overlay_active = data->m_bActive != 0;
 	}
 
 	void onUserStatsReceived(UserStatsReceived_t* data) {
@@ -149,6 +158,7 @@ struct SteamSystem final : ISystem {
 
 	static bool steamIsInitialized() { return s_instance && s_instance->m_initialized; }
 	static bool steamIsStatsReady() { return s_instance && s_instance->m_stats_ready; }
+	static bool steamIsOverlayActive() { return s_instance && s_instance->m_overlay_active; }
 	static i32 steamGetAppId() { return steamIsInitialized() ? (i32)SteamUtils()->GetAppID() : 0; }
 
 	static void steamGetUserName(ex_runtime* runtime, ex_call_frame frame) {
@@ -231,8 +241,10 @@ struct SteamSystem final : ISystem {
 	Engine& m_engine;
 	bool m_initialized = false;
 	bool m_stats_ready = false;
+	bool m_overlay_active = false;
 	CCallbackManual<SteamSystem, UserStatsReceived_t> m_stats_callback;
 	CCallbackManual<SteamSystem, UserStatsStored_t> m_stored_callback;
+	CCallbackManual<SteamSystem, GameOverlayActivated_t> m_overlay_callback;
 	static inline SteamSystem* s_instance = nullptr;
 };
 
